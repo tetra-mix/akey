@@ -1,0 +1,11 @@
+.DS_Store
+# Flutter
+app/.dart_tool/
+app/build/
+app/.flutter-plugins
+app/.flutter-plugins-dependencies
+app/pubspec.lock
+app/macos/Flutter/ephemeral/
+app/macos/Pods/
+# Arduino
+firmware/**/build/
