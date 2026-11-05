@@ -120,6 +120,67 @@ class ActionAppEvent extends AppEvent {
   String describe() => error == null ? 'アクション: $description' : 'アクション失敗: $description — $error';
 }
 
+/// ブロックの「メッセージ」（API から、または「メッセージを送る」ブロックから）
+class MessageAppEvent extends AppEvent {
+  MessageAppEvent(this.name, this.value, {this.source = 'program'});
+
+  final String name;
+  final Object? value;
+  final String source;
+
+  @override
+  Map<String, dynamic> toJson() => {
+        'type': 'message',
+        'name': name,
+        'value': value,
+        'source': source,
+        'ts': timestamp.toIso8601String(),
+      };
+
+  @override
+  String describe() => 'メッセージ: $name${value == null || value == '' ? '' : ' = $value'} ($source)';
+}
+
+/// 変数の値が変わった
+class VariableAppEvent extends AppEvent {
+  VariableAppEvent(this.name, this.value, {this.source = 'program'});
+
+  final String name;
+  final Object? value;
+  final String source;
+
+  @override
+  Map<String, dynamic> toJson() => {
+        'type': 'variable',
+        'name': name,
+        'value': value,
+        'source': source,
+        'ts': timestamp.toIso8601String(),
+      };
+
+  @override
+  String describe() => '変数: $name = $value ($source)';
+}
+
+/// スクリプトの開始・終了・失敗（画面のログ用。外部には出さない）
+class ScriptAppEvent extends AppEvent {
+  ScriptAppEvent(this.description, {this.error});
+
+  final String description;
+  final String? error;
+
+  @override
+  Map<String, dynamic> toJson() => {
+        'type': 'script',
+        'description': description,
+        if (error != null) 'error': error,
+        'ts': timestamp.toIso8601String(),
+      };
+
+  @override
+  String describe() => error == null ? 'スクリプト: $description' : 'スクリプト失敗: $description — $error';
+}
+
 class EventBus {
   final _controller = StreamController<AppEvent>.broadcast(sync: false);
 

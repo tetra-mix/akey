@@ -50,7 +50,7 @@
 | `color` | string | `#rrggbb`（省略時 `#ffffff`） |
 | `periodMs` | int | 点滅・呼吸の周期（省略時 1000, 100〜10000） |
 | `repeat` | int | 繰り返し回数（0 = 無限, 0〜255） |
-| `clearOnPress` | bool | `true` の場合、次にキーが押されたら LED を消灯する（通知の「確認」用。このときのボタン操作はアクションを実行しない） |
+| `clearOnPress` | bool | `true` の場合、次にキーが押されたら LED を消灯する（通知の「確認」用。このときのボタン操作ではブロックの「AKey が〜されたとき」を実行しない） |
 | `source` | string | 設定した主体の名前（任意。イベントで他のプログラムに伝わる） |
 
 複数のプログラムが LED を操作した場合は、v1 では**最後に書き込んだものが有効**。
@@ -106,6 +106,14 @@
 | PUT / POST | `/v1/display` | 画面に文字を表示（body: 画面の内容） |
 | DELETE | `/v1/display` | ステータス表示（接続状態とデバイス名）に戻す |
 | POST | `/v1/virtual/{event}` | 仮想デバイス使用中のみ。ボタン操作を発生させる（`click` / `double_click` / `long_press` / `press` / `release`） |
+| POST | `/v1/messages/{name}` | ブロックの「メッセージ {name} を受け取ったとき」を動かす（body は省略可。`{"value": …}` が「受け取った値」になる） |
+| GET | `/v1/variables` | ブロックの変数をすべて取得（`{"variables": {"名前": 値}}`） |
+| GET | `/v1/variables/{name}` | 変数を 1 つ取得 |
+| PUT / POST | `/v1/variables/{name}` | 変数を書き換える（body: `{"value": 数・文字・true / false}`） |
+
+`{name}` に日本語を使うときは URL エンコードする（例: `/v1/variables/%E5%9B%9E%E6%95%B0`）。
+`/v1/messages/{name}` のレスポンスの `scripts` は、そのメッセージで動き始めたスクリプトの数（0 なら受け取るブロックが無い）。
+すでに実行中のスクリプトは、終わるまで同じメッセージを受け付けない。
 
 デバイス未接続時の `PUT /v1/led` は `200` を返し、状態はアプリ内に保持され、接続時に送られる。
 レスポンスの `delivered` が `false` の場合はデバイスに届いていない。
@@ -133,7 +141,11 @@ curl -s -X PUT http://127.0.0.1:47290/v1/led \
 {"type":"connection","state":"connected","device":{…},"ts":"…"}
 {"type":"led","led":{…LED状態…},"ts":"…"}
 {"type":"display","display":{…画面の内容…},"ts":"…"}
+{"type":"message","name":"build_done","value":"OK","source":"api","ts":"…"}
+{"type":"variable","name":"回数","value":3,"source":"program","ts":"…"}
 ```
+
+`message` はブロックの「メッセージを送る」や API でメッセージが送られたとき、`variable` は変数の値が変わったときに届く。
 
 `button.event` は `press` / `release` / `click` / `double_click` / `long_press`。
 `clearOnPress` による「確認」操作だったボタン操作には `"acknowledged": true` が付く。
@@ -143,7 +155,14 @@ curl -s -X PUT http://127.0.0.1:47290/v1/led \
 ```json
 {"type":"led","led":{"mode":"solid","color":"#ff0000"}}
 {"type":"display","display":{"text":"Hi"}}
+{"type":"message","name":"build_done","value":"OK"}
+{"type":"variable","name":"回数","value":3}
+{"type":"capture","on":true,"name":"AKEY BLASTER"}
 {"type":"ping"}
 ```
+
+`capture` はキーの専有。`"on": true` を送ったクライアントが接続している間は、アプリのブロックの「AKey が〜されたとき」「キーが〜とき」が動かない（ボタンイベントは今までどおり全クライアントに届く）。
+ゲームのように、連打でアプリの設定（クリックでアプリを開く など）が動いてしまうと困るときに使う。`"on": false` を送るか、接続を切ると元に戻る。
+専有中は `GET /v1/status` に `"capturedBy": ["名前"]` が付き、アプリの「ブロック」画面にも表示される。
 
 `ping` には `{"type":"pong"}` を返す。不正なメッセージには `{"type":"error","error":"…"}` を返す。

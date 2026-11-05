@@ -31,7 +31,7 @@ class DevicePage extends StatelessWidget {
             SectionCard(
               title: '接続状態',
               child: connected
-                  ? _ConnectedInfo(controller: controller, info: info!)
+                  ? _ConnectedInfo(controller: controller, info: info)
                   : _Disconnected(controller: controller),
             ),
             if (connected && dm.virtualDevice != null)

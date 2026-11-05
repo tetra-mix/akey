@@ -14,6 +14,7 @@ dependencies:
   shelf: ^1.4.1
   shelf_web_socket: ^3.0.0
   web_socket_channel: ^3.0.0
+  webview_flutter: ^4.13.1
 
 dev_dependencies:
   flutter_test:
@@ -23,3 +24,5 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/blockly/

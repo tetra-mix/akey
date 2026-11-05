@@ -16,6 +16,7 @@ akey/
 │   └── api.md              ローカル API 仕様（アプリ ⇄ 外部プログラム）
 └── examples/
     ├── python/             API クライアント（標準ライブラリのみ）
+    ├── blaster/            AKey で遊ぶ連打シューティング（API の使用例）
     └── claude-code/        コーディングエージェント連携の例
 ```
 
@@ -32,7 +33,9 @@ akey/
 | Device Manager | `app/lib/src/core/device_manager.dart` |
 | BLE Transport（＋仮想デバイス） | `app/lib/src/transport/` |
 | Event Manager | `app/lib/src/core/events.dart` |
-| Action Engine | `app/lib/src/core/action_engine.dart` |
+| Action Engine（1 つの動作を実行） | `app/lib/src/core/action_engine.dart` |
+| Program Runner（ブロックのプログラムを実行するインタプリタ） | `app/lib/src/program/runner.dart` |
+| ブロックエディタ（Blockly を WebView で表示） | `app/lib/src/ui/blockly_editor.dart`、`app/assets/blockly/` |
 | LED Controller | `app/lib/src/core/led_controller.dart` |
 | Local API Server | `app/lib/src/api/local_api_server.dart` |
 | Settings Manager | `app/lib/src/core/settings.dart` |
@@ -98,11 +101,50 @@ flutter run -d macos
 | 画面 | 内容 |
 |---|---|
 | デバイス | 検索・接続・切断、接続状態の表示、デバイス設定（ダブルクリック判定時間・長押し時間・LED の明るさ）、仮想デバイス |
-| アクション | 単押し・ダブルクリック・長押しに「アプリを開く」「URL を開く」「音楽の再生/一時停止」「キーを押す（cmd+c など）」「文字を入力する」「マウスをクリック（左・右・ダブル）」を割り当て。テスト実行 |
+| ブロック | Scratch のようにブロックを組み合わせて動きを作る（下の「ブロック」を参照）。右側のステージで LED・画面のプレビュー、ボタン操作の試し押し、変数、ログを見られる |
 | LED | 色・点灯/点滅/呼吸・周期・回数の手動設定、「次の押下で消灯」 |
 | 開発者 | API の URL・トークン（表示/コピー/再生成）、試せる curl コマンド、イベントログ |
 
 一度接続したデバイスは記憶し、次回起動時や切断時に自動で再接続する。
+
+### ブロック
+
+「〜したとき」のブロック（きっかけ）の下に、実行したいブロックを積む。
+
+- きっかけをクリックするとその場で実行し、実行中のブロックは黄色く光る。もう一度クリックすると止まる（Scratch と同じ）。
+- 失敗したブロックには警告マークが付き、クリックすると理由が出る。
+- 上の「例を追加」から、よく使う組み合わせ（Zoom のミュート切り替え、ポモドーロタイマー、AI エージェントの完了通知、押した回数のカウントなど）をそのまま入れられる。
+- ブロックにマウスを重ねると説明が出る。
+
+| カテゴリ | ブロック |
+|---|---|
+| イベント | AKey が [クリック / ダブルクリック / 長押し] されたとき、キーが [押された / 離された] とき、メッセージ [名前] を受け取ったとき、タイマーが終わったとき、AKey と [つながった / 切れた] とき、▶ 開始したとき（アプリ起動時とステージの ▶）、[N] 秒ごと、メッセージを送る |
+| アプリ | アプリを開く（アプリ名の候補が出る）、URL を開く、音楽の再生 / 一時停止、音量、HTTP リクエスト |
+| キー入力 | キーを押す（欄をクリックして実際にキーを押すと cmd+shift+a のように記録される）、文字を入力する、マウスをクリック |
+| LED・画面 | LED を点灯 / 点滅 / 呼吸（「押したら消す」にチェックすると、次の押下で消えて通知の確認になる）、LED を消す、画面に文字 / アイコン / タイマー（分・秒）、画面を元に戻す |
+| 制御 | 待つ、くり返す、ずっと、もし〜なら（でなければ）、〜まで待つ、〜の間くり返す、交互に（実行するたびに 1 回目と 2 回目を入れ替える）、止める |
+| 調べる | キーが押されている、LED が点いている、AKey とつながっている、一番手前のアプリ、現在の時・分・曜日など、受け取った値 |
+| 演算 | 四則演算、乱数、余り、比較、かつ / または / ではない、「(a) と (b)」で文字をつなぐ、長さ、含む |
+| 変数 | 変数を作る・代入する・増やす。値はアプリを再起動しても残り、ステージでクリックして書き換えたり、ローカル API から読み書きしたりできる |
+| 自作 | 自分のブロック（関数）を定義する。引数・戻り値・再帰も使える |
+
+- ブロックは自由に置かず、スクリプトは自動で縦に並ぶ。
+- 同じスクリプトが実行中のときに同じきっかけが来たら、後から来た方は無視する。
+- 「ずっと」でも処理を譲りながら回るのでアプリは固まらない。止めるにはきっかけをクリックするか、ステージの ■ を押す。
+- 実行はアプリ（Dart）側のインタプリタ（`app/lib/src/program/runner.dart`）が行う。エディタ（WebView の中の [Blockly](https://github.com/RaspberryPiFoundation/blockly) 13.4、Apache-2.0）は編集だけを担当する。プログラムは Blockly の JSON 形式で設定ファイルに保存する。
+- 以前の「アクション」画面の設定（単押し・ダブルクリック・長押しのレシピ）は、初回起動時に同じ動きをするブロックに変換される。元の設定は `settings.json.v2.bak` として残る。
+
+例: Zoom を使っているときだけミュートを切り替える（「例を追加」にもある）
+
+```
+AKey が [クリック] されたとき
+もし 〈(一番手前のアプリ) に (zoom) が含まれる〉 なら
+    キー (cmd+shift+a) を押す
+    交互に（1 回目）
+        画面に [🔇 ミュート] (ミュート) 色 (赤)
+    2 回目
+        画面に [🎤 マイク] (発言中) 色 (緑)
+```
 
 ### 仮想デバイス
 
@@ -119,14 +161,25 @@ python3 akey_client.py status                                  # 状態
 python3 akey_client.py led blink '#00ff00' --clear-on-press    # LED を緑で点滅（押したら消える）
 python3 akey_client.py off                                     # 消灯
 python3 akey_client.py listen                                  # ボタンイベントを受け取る
+python3 akey_client.py message build_done OK                   # ブロックの「メッセージ build_done を受け取ったとき」を動かす
+python3 akey_client.py var 残りタスク 3                          # ブロックの変数を書き換える（名前だけなら読む、省略で一覧）
 python3 button_to_command.py                                   # イベントを受けて独自処理をする例
 ```
 
 API の詳細は [docs/api.md](docs/api.md)、Claude Code との連携は [examples/claude-code](examples/claude-code/README.md)。
 
+### 連打シューティング「AKEY BLASTER」
+
+AKey を連打して遊ぶゲーム。ローカル API の使い方の例も兼ねている（[examples/blaster](examples/blaster/README.md)）。
+
+```sh
+python3 examples/blaster/blaster.py      # ブラウザでゲームが開く
+```
+
+
 ## デモ手順（NT東京の完成条件）
 
-1. **ボタンでアプリが開く** — 「アクション」画面で単押しに「アプリを開く → Calculator」（初期値）を設定し、キーを押す。
+1. **ボタンでアプリが開く** — 「ブロック」画面の「AKey が クリック されたとき → Calculator を開く」（初期値）のまま、キーを押す。
 2. **Mac 上のプログラムから LED を操作** — `python3 akey_client.py led breathe '#ff00ff'`
 3. **外部プログラムがボタンイベントを受け取る** — `python3 akey_client.py listen` を実行した状態でキーを押す。
 
@@ -146,7 +199,7 @@ API の詳細は [docs/api.md](docs/api.md)、Claude Code との連携は [examp
 ## 制約と今後
 
 - macOS のみ動作確認対象。Windows / Android 対応は Platform Adapter を追加する（BLE ライブラリ universal_ble は両方に対応）。
-- 接続先ごとのアクション設定（A-10）、通知連携（A-08）、複数デバイス（A-09）は未実装。
+- 接続先ごとのブロック設定（A-10）、通知連携（A-08）、複数デバイス（A-09）は未実装。
 - メニューバー常駐やログイン時の自動起動は未実装（ウィンドウを閉じての常駐はできる）。
 - 「音楽の再生/一時停止」は Music.app / Spotify を AppleScript で操作する。初回に macOS が操作の許可を求める。
 - 「キーを押す」「文字を入力する」は System Events で、「マウスをクリック」は今のカーソル位置に CoreGraphics でクリックを送る。初回はシステム設定 → プライバシーとセキュリティ → アクセシビリティで akey_companion を許可する。開発版はビルドのたびに許可が外れるので、`flutter build macos --debug && ./tool/sign_debug.sh` で Apple Development 証明書で署名し直すと許可が保たれる。文字入力は日本語入力がオンだと変換されるので英数字向け。

@@ -12,6 +12,11 @@ class MainFlutterWindow: NSWindow {
     self.setFrame(windowFrame, display: true)
     self.title = "AKey"
     self.minSize = NSSize(width: 820, height: 560)
+    // ブロック画面でエディタとステージが横に並ぶ広さで開く
+    if windowFrame.width < 1200 {
+      self.setContentSize(NSSize(width: 1240, height: 800))
+      self.center()
+    }
     // 閉じたウィンドウを解放せず、Dock から再表示できるようにする
     self.isReleasedWhenClosed = false
 

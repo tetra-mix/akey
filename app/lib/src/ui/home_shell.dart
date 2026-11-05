@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app_controller.dart';
 import '../core/events.dart';
-import 'actions_page.dart';
+import 'blocks_page.dart';
 import 'developer_page.dart';
 import 'device_page.dart';
 import 'led_page.dart';
@@ -24,13 +24,13 @@ class _HomeShellState extends State<HomeShell> {
     final c = widget.controller;
     final pages = [
       DevicePage(controller: c),
-      ActionsPage(controller: c),
+      BlocksPage(controller: c),
       LedPage(controller: c),
       DeveloperPage(controller: c),
     ];
     const destinations = [
       (Icons.bluetooth, 'デバイス'),
-      (Icons.touch_app_outlined, 'アクション'),
+      (Icons.extension_outlined, 'ブロック'),
       (Icons.lightbulb_outline, 'LED'),
       (Icons.code, '開発者'),
     ];
@@ -50,7 +50,7 @@ class _HomeShellState extends State<HomeShell> {
             ),
           ],
         ),
-        body: SafeArea(child: pages[_index]),
+        body: SafeArea(child: IndexedStack(index: _index, children: pages)),
         bottomNavigationBar: NavigationBar(
           selectedIndex: _index,
           onDestinationSelected: (i) => setState(() => _index = i),
@@ -78,7 +78,8 @@ class _HomeShellState extends State<HomeShell> {
             ],
           ),
           const VerticalDivider(width: 1),
-          Expanded(child: pages[_index]),
+          // ページを作り直さない（ブロックエディタの WebView を読み込み直さず、編集中の内容も失わない）
+          Expanded(child: IndexedStack(index: _index, children: pages)),
         ],
       ),
     );

@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import '../program/program.dart';
 import '../protocol/akey_protocol.dart';
 
 enum ActionType {
@@ -105,17 +106,22 @@ int waitMs(String value) => (int.tryParse(value.trim()) ?? 500).clamp(0, 60000);
 
 /// led ブロックの値 → LED 状態
 LedState ledStateOf(String value) {
-  final i = value.indexOf(':');
-  final mode = i < 0 ? value : value.substring(0, i);
-  final color = i < 0 ? '#ffffff' : value.substring(i + 1);
+  // "モード:#rrggbb" に、次の押下で消すときは ":clear" が付く
+  final parts = value.split(':');
+  final mode = parts[0];
+  final color = parts.length > 1 ? parts[1] : '#ffffff';
+  final clear = parts.length > 2 && parts[2] == 'clear';
   try {
-    return LedState.fromJson({'mode': mode.isEmpty ? 'solid' : mode, 'color': color}, defaultSource: 'recipe');
+    return LedState.fromJson(
+      {'mode': mode.isEmpty ? 'solid' : mode, 'color': color, 'clearOnPress': clear},
+      defaultSource: 'recipe',
+    );
   } catch (_) {
-    return LedState.fromJson({'mode': 'solid', 'color': '#ffffff'}, defaultSource: 'recipe');
+    return LedState.fromJson({'mode': 'solid', 'color': '#ffffff', 'clearOnPress': clear}, defaultSource: 'recipe');
   }
 }
 
-String ledValueOf(LedState s) => '${s.mode.wireName}:${s.colorHex}';
+String ledValueOf(LedState s) => '${s.mode.wireName}:${s.colorHex}${s.clearOnPress ? ':clear' : ''}';
 
 /// volume ブロックの値
 class VolumeOp {
@@ -236,38 +242,35 @@ typedef Recipe = List<ActionConfig>;
 
 class AppSettings {
   AppSettings({
-    required this.recipes,
+    required this.program,
     required this.apiToken,
+    Map<String, Object?>? variables,
     this.apiPort = defaultApiPort,
     this.lastDeviceId,
     this.lastDeviceName,
     this.autoReconnect = true,
-  });
+  }) : variables = variables ?? {};
 
   static const defaultApiPort = 47290;
+  static const version = 3;
 
-  /// ジェスチャー（click / double_click / long_press）→ レシピ
-  final Map<ButtonEventType, Recipe> recipes;
+  /// ブロックで組んだプログラム（Blockly の JSON。lib/src/program/program.dart）
+  Map<String, dynamic> program;
+
+  /// 変数の値（名前 → 値）。アプリを再起動しても残す
+  final Map<String, Object?> variables;
   String apiToken;
   int apiPort;
   String? lastDeviceId;
   String? lastDeviceName;
   bool autoReconnect;
 
-  factory AppSettings.defaults() => AppSettings(
-        recipes: {
-          ButtonEventType.click: [const ActionConfig(type: ActionType.launchApp, value: 'Calculator')],
-          ButtonEventType.doubleClick: [const ActionConfig(type: ActionType.openUrl, value: 'https://www.google.com')],
-          ButtonEventType.longPress: [const ActionConfig(type: ActionType.mediaPlayPause, value: 'Music')],
-        },
-        apiToken: generateToken(),
-      );
+  factory AppSettings.defaults() => AppSettings(program: defaultProgram(), apiToken: generateToken());
 
   Map<String, dynamic> toJson() => {
-        'version': 2,
-        'recipes': {
-          for (final e in recipes.entries) e.key.wireName: [for (final a in e.value) a.toJson()],
-        },
+        'version': version,
+        'program': program,
+        'variables': variables,
         'apiToken': apiToken,
         'apiPort': apiPort,
         'lastDeviceId': lastDeviceId,
@@ -275,27 +278,22 @@ class AppSettings {
         'autoReconnect': autoReconnect,
       };
 
+  /// version 1 / 2 の設定（ジェスチャーごとのレシピ）は、同じ動きをするブロックに変換して読む
   factory AppSettings.fromJson(Map<String, dynamic> json) {
     final defaults = AppSettings.defaults();
-    final raw = json['recipes'];
-    final legacy = json['assignments']; // version 1: ジェスチャーごとにアクション 1 つ
-    final recipes = <ButtonEventType, Recipe>{};
-    for (final g in ButtonEventType.gestures) {
-      if (raw is Map && raw[g.wireName] is List) {
-        recipes[g] = [
-          for (final a in raw[g.wireName] as List)
-            if (ActionConfig.fromJson(a).type != ActionType.none) ActionConfig.fromJson(a),
-        ];
-      } else if (legacy is Map && legacy.containsKey(g.wireName)) {
-        final a = ActionConfig.fromJson(legacy[g.wireName]);
-        recipes[g] = a.type == ActionType.none ? [] : [a];
-      } else {
-        recipes[g] = [...defaults.recipes[g]!];
-      }
+    final Map<String, dynamic> program;
+    if (json['program'] is Map<String, dynamic>) {
+      program = upgradeProgram(json['program'] as Map<String, dynamic>);
+    } else if (json.containsKey('recipes') || json.containsKey('assignments')) {
+      program = programFromRecipes(legacyRecipesFromJson(json));
+    } else {
+      program = defaults.program;
     }
+    final vars = json['variables'];
     final token = json['apiToken'];
     return AppSettings(
-      recipes: recipes,
+      program: program,
+      variables: vars is Map ? {for (final e in vars.entries) '${e.key}': e.value} : null,
       apiToken: token is String && token.length >= 16 ? token : defaults.apiToken,
       apiPort: (json['apiPort'] as num?)?.toInt() ?? defaultApiPort,
       lastDeviceId: json['lastDeviceId'] as String?,
@@ -323,7 +321,14 @@ class SettingsStore {
     try {
       if (await settingsFile.exists()) {
         final json = jsonDecode(await settingsFile.readAsString());
-        if (json is Map<String, dynamic>) return AppSettings.fromJson(json);
+        if (json is Map<String, dynamic>) {
+          // 形式が変わる前の設定は、念のため別名で残しておく
+          final v = (json['version'] as num?)?.toInt() ?? 1;
+          if (v < AppSettings.version) {
+            await settingsFile.copy('${settingsFile.path}.v$v.bak');
+          }
+          return AppSettings.fromJson(json);
+        }
       }
     } catch (_) {
       // 壊れた設定ファイルは既定値で置き換える

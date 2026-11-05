@@ -41,6 +41,9 @@ abstract class PlatformAdapter {
   /// アプリ選択の候補
   Future<List<String>> listApplications();
 
+  /// 一番手前にあるアプリの名前（わからなければ空文字）
+  Future<String> frontmostApp();
+
   static PlatformAdapter create() {
     if (Platform.isMacOS) return MacOSPlatformAdapter();
     return UnsupportedPlatformAdapter();
@@ -164,6 +167,21 @@ class MacOSPlatformAdapter implements PlatformAdapter {
     return list;
   }
 
+  @override
+  Future<String> frontmostApp() async {
+    // lsappinfo は許可なしで使える（System Events だと「オートメーション」の許可が要る）
+    try {
+      final front = await Process.run('/usr/bin/lsappinfo', ['front']);
+      final asn = (front.stdout as String).trim();
+      if (front.exitCode != 0 || asn.isEmpty) return '';
+      final info = await Process.run('/usr/bin/lsappinfo', ['info', '-only', 'name', asn]);
+      final m = RegExp(r'^"(.*)"\s+ASN', multiLine: true).firstMatch(info.stdout as String);
+      return m?.group(1) ?? '';
+    } catch (_) {
+      return '';
+    }
+  }
+
   Future<void> _run(String exe, List<String> args) async {
     final result = await Process.run(exe, args);
     if (result.exitCode != 0) {
@@ -218,4 +236,7 @@ class UnsupportedPlatformAdapter implements PlatformAdapter {
 
   @override
   Future<List<String>> listApplications() async => const [];
+
+  @override
+  Future<String> frontmostApp() async => '';
 }

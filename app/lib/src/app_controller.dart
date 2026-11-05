@@ -13,6 +13,8 @@ import 'core/events.dart';
 import 'core/led_controller.dart';
 import 'core/settings.dart';
 import 'platform/platform_adapter.dart';
+import 'program/program.dart';
+import 'program/runner.dart';
 import 'protocol/akey_protocol.dart';
 
 class AppController extends ChangeNotifier implements ApiBackend {
@@ -29,7 +31,9 @@ class AppController extends ChangeNotifier implements ApiBackend {
   late final DisplayController display;
   late final DeviceManager devices;
   late final ActionEngine actions;
+  late final ProgramRunner runner;
   late final LocalApiServer api;
+  Timer? _programSaveTimer;
 
   /// 画面の「イベントログ」用（新しい順・最大 200 件）
   final Queue<AppEvent> log = Queue();
@@ -47,8 +51,21 @@ class AppController extends ChangeNotifier implements ApiBackend {
       saveSettings: saveSettings,
       onButton: _handleButton,
     );
-    actions = ActionEngine(bus: bus, settings: () => settings, platform: platform, setLed: led.set, setDisplay: display.set);
-    api = LocalApiServer(backend: this, port: settings.apiPort, token: () => settings.apiToken);
+    actions = ActionEngine(bus: bus, platform: platform, setLed: led.set, setDisplay: display.set);
+    runner = ProgramRunner(
+      bus: bus,
+      host: _RunnerHost(this),
+      program: () => Program(settings.program),
+      variables: settings.variables,
+      saveVariables: () => store.save(settings),
+      buttonsCaptured: () => api.captured,
+    );
+    api = LocalApiServer(
+      backend: this,
+      port: settings.apiPort,
+      token: () => settings.apiToken,
+      onCaptureChanged: notifyListeners,
+    );
 
     _logSub = bus.stream.listen((e) {
       // ボタンの押下・解放はログが埋まるので出さない（ジェスチャーのみ）
@@ -60,12 +77,13 @@ class AppController extends ChangeNotifier implements ApiBackend {
       notifyListeners();
     });
 
-    actions.start();
+    runner.start();
     await api.start();
     if (api.isRunning) {
       await store.writeApiInfo(port: settings.apiPort, token: settings.apiToken);
     }
     await devices.init();
+    runner.runStart();
     notifyListeners();
   }
 
@@ -79,9 +97,12 @@ class AppController extends ChangeNotifier implements ApiBackend {
     notifyListeners();
   }
 
-  Future<void> setRecipe(ButtonEventType gesture, Recipe recipe) async {
-    settings.recipes[gesture] = [...recipe];
-    await saveSettings();
+  /// ブロックエディタで編集されたプログラムを反映する（保存は少し待ってまとめて行う）
+  void setProgram(Map<String, dynamic> state) {
+    settings.program = state;
+    runner.programChanged();
+    _programSaveTimer?.cancel();
+    _programSaveTimer = Timer(const Duration(milliseconds: 500), () => unawaited(store.save(settings)));
   }
 
   Future<void> regenerateToken() async {
@@ -103,6 +124,7 @@ class AppController extends ChangeNotifier implements ApiBackend {
         'device': devices.info?.toJson(),
         'led': led.state.toJson(),
         'display': display.content.toJson(),
+        if (api.captured) 'capturedBy': api.capturedBy,
       };
 
   @override
@@ -125,12 +147,25 @@ class AppController extends ChangeNotifier implements ApiBackend {
   }
 
   @override
+  int sendMessage(String name, Object? value) => runner.sendMessage(name, value, source: 'api');
+
+  @override
+  Map<String, Object?> get variables => {
+        // まだ値を入れていない変数は Scratch と同じく 0
+        for (final n in runner.variableNames) n: runner.variables[n] ?? 0,
+      };
+
+  @override
+  void setVariable(String name, Object? value) => runner.setVariable(name, value);
+
+  @override
   Stream<AppEvent> get events => bus.stream;
 
   @override
   void dispose() {
     _logSub?.cancel();
-    actions.stop();
+    _programSaveTimer?.cancel();
+    runner.dispose();
     api.stop();
     devices.dispose();
     led.dispose();
@@ -138,4 +173,22 @@ class AppController extends ChangeNotifier implements ApiBackend {
     bus.close();
     super.dispose();
   }
+}
+
+class _RunnerHost implements RunnerHost {
+  _RunnerHost(this.c);
+
+  final AppController c;
+
+  @override
+  Future<void> runAction(ActionConfig action) => c.actions.run(action);
+
+  @override
+  bool get ledOn => !c.led.state.isOff;
+
+  @override
+  bool get connected => c.devices.link == LinkState.connected;
+
+  @override
+  Future<String> frontApp() => c.platform.frontmostApp();
 }

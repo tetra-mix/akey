@@ -53,10 +53,16 @@ class _DeveloperPageState extends State<DeveloperPage> {
         final curl = "curl -s -X PUT ${c.api.baseUrl}/v1/led \\\n"
             "  -H 'Authorization: Bearer $token' \\\n"
             "  -H 'Content-Type: application/json' \\\n"
-            "  -d '{\"mode\":\"blink\",\"color\":\"#00ff00\",\"clearOnPress\":true,\"source\":\"curl\"}'";
+            "  -d '{\"mode\":\"blink\",\"color\":\"#00ff00\",\"clearOnPress\":true,\"source\":\"curl\"}'"
+            "\n\n# ブロックの「メッセージ build_done を受け取ったとき」を動かす\n"
+            "curl -s -X POST ${c.api.baseUrl}/v1/messages/build_done \\\n"
+            "  -H 'Authorization: Bearer $token' \\\n"
+            "  -H 'Content-Type: application/json' -d '{\"value\":\"OK\"}'\n\n"
+            "# ブロックの変数を見る\n"
+            "curl -s ${c.api.baseUrl}/v1/variables -H 'Authorization: Bearer $token'";
         return PageScaffold(
           title: '開発者',
-          subtitle: '外部プログラムからボタンイベントの購読と LED の操作ができます。詳細は docs/api.md を参照してください。',
+          subtitle: '外部プログラムから、ボタンイベントの購読、LED・画面の操作、ブロックへのメッセージ送信と変数の読み書きができます。詳細は docs/api.md を参照してください。',
           children: [
             SectionCard(
               title: 'ローカル API',
@@ -152,6 +158,10 @@ class _DeveloperPageState extends State<DeveloperPage> {
       DisplayAppEvent() => (Icons.crop_square, theme.colorScheme.secondary),
       ActionAppEvent(error: final err) =>
         (err == null ? Icons.check : Icons.error_outline, err == null ? Colors.green : theme.colorScheme.error),
+      ScriptAppEvent(error: final err) =>
+        (err == null ? Icons.play_arrow : Icons.error_outline, err == null ? Colors.orange : theme.colorScheme.error),
+      MessageAppEvent() => (Icons.mail_outline, theme.colorScheme.primary),
+      VariableAppEvent() => (Icons.data_object, Colors.deepOrange),
     };
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),

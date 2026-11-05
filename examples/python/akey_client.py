@@ -59,6 +59,20 @@ def request(method, path, body=None):
         sys.exit(f"AKey アプリに接続できません ({url}): {e.reason}")
 
 
+def parse_value(text):
+    """コマンドラインの値: 数として読めれば数、true / false は真偽値、それ以外は文字"""
+    if text in ("true", "false"):
+        return text == "true"
+    try:
+        return int(text)
+    except ValueError:
+        pass
+    try:
+        return float(text)
+    except ValueError:
+        return text
+
+
 def set_led(mode, color="#ffffff", period=1000, repeat=0, clear_on_press=False, source="python"):
     return request("PUT", "/v1/led", {
         "mode": mode,
@@ -200,6 +214,12 @@ def main():
     disp.add_argument("--size", type=int, default=0, choices=[0, 1, 2, 3])
     disp.add_argument("--icon", help="アイコン（check / cross / alert / play / pause / stop / mic / mic_off / bell / heart / star）。文字は下のラベルになる")
     disp.add_argument("--timer", type=int, help="指定した秒数のタイマーを画面に出す。文字はラベルになる")
+    msg = sub.add_parser("message", help="ブロックの「メッセージ … を受け取ったとき」を動かす")
+    msg.add_argument("name")
+    msg.add_argument("value", nargs="?", help="「受け取った値」になる（数として読めれば数）")
+    var = sub.add_parser("var", help="変数を見る・書き換える（名前を省略すると一覧）")
+    var.add_argument("name", nargs="?")
+    var.add_argument("value", nargs="?")
     ls = sub.add_parser("listen")
     ls.add_argument("--json", action="store_true")
     args = p.parse_args()
@@ -221,6 +241,18 @@ def main():
             res = request("PUT", "/v1/display", body)
         else:
             res = request("DELETE", "/v1/display")
+        print(json.dumps(res, ensure_ascii=False))
+    elif args.cmd == "message":
+        body = {} if args.value is None else {"value": parse_value(args.value)}
+        res = request("POST", "/v1/messages/" + urllib.parse.quote(args.name, safe=""), body)
+        print(json.dumps(res, ensure_ascii=False))
+    elif args.cmd == "var":
+        if args.name is None:
+            res = request("GET", "/v1/variables")
+        elif args.value is None:
+            res = request("GET", "/v1/variables/" + urllib.parse.quote(args.name, safe=""))
+        else:
+            res = request("PUT", "/v1/variables/" + urllib.parse.quote(args.name, safe=""), {"value": parse_value(args.value)})
         print(json.dumps(res, ensure_ascii=False))
     elif args.cmd == "listen":
         try:
