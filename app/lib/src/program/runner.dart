@@ -26,6 +26,15 @@ abstract class RunnerHost {
 
   /// 一番手前のアプリの名前
   Future<String> frontApp();
+
+  /// クリップボードの内容
+  Future<String> clipboard();
+
+  /// Mac のバッテリー残量（0〜100）
+  Future<num> batteryLevel();
+
+  /// Mac の出力音量（0〜100）
+  Future<num> volumeLevel();
 }
 
 /// きっかけブロックの種類
@@ -342,6 +351,21 @@ class ProgramRunner extends ChangeNotifier {
         );
         await _action(ActionType.httpRequest, spec.value);
 
+      // --- Mac ---
+      case 'akey_shortcut':
+        await _action(ActionType.shortcut, await _text(b, 'SHORTCUT', t));
+      case 'akey_notify':
+        final spec = NotifySpec(title: await _text(b, 'TITLE', t), body: await _text(b, 'BODY', t));
+        await _action(ActionType.notify, spec.value);
+      case 'akey_say':
+        await _action(ActionType.say, await _text(b, 'TEXT', t));
+      case 'akey_sound':
+        await _action(ActionType.sound, b.fieldText('SOUND', 'Glass'));
+      case 'akey_clipboard_set':
+        await _action(ActionType.clipboard, await _text(b, 'TEXT', t));
+      case 'akey_lock':
+        await _action(ActionType.lockScreen, '');
+
       // --- キーボード・マウス ---
       case 'akey_keys':
         await _action(ActionType.keystroke, await _text(b, 'KEYS', t));
@@ -523,6 +547,7 @@ class ProgramRunner extends ChangeNotifier {
       case 'akey_text':
         return b.fieldText('TEXT');
       case 'akey_app_name':
+      case 'akey_shortcut_name':
         return b.fieldText('NAME');
       case 'akey_key_combo':
         return b.fieldText('KEYS');
@@ -536,6 +561,12 @@ class ProgramRunner extends ChangeNotifier {
         return _keyDown;
       case 'akey_front_app':
         return host.frontApp();
+      case 'akey_clipboard':
+        return host.clipboard();
+      case 'akey_battery':
+        return host.batteryLevel();
+      case 'akey_volume_level':
+        return host.volumeLevel();
       case 'akey_now':
         final now = DateTime.now();
         return switch (b.fieldText('UNIT')) {

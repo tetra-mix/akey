@@ -58,8 +58,10 @@ class _BlocksPageState extends State<BlocksPage> {
 
   Future<void> _onEditorReady() async {
     _syncRunState();
-    final apps = await widget.controller.platform.listApplications();
+    final platform = widget.controller.platform;
+    final (apps, shortcuts) = await (platform.listApplications(), platform.listShortcuts()).wait;
     await _editor.setApps(apps);
+    await _editor.setShortcuts(shortcuts);
   }
 
   @override

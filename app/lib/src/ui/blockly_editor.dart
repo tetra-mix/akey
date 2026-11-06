@@ -36,6 +36,8 @@ class BlocklyEditorController {
 
   /// 「開く」ブロックのアプリ名の候補
   Future<void> setApps(List<String> names) => _call('akey.setApps(${jsonEncode(names)})');
+
+  Future<void> setShortcuts(List<String> names) => _call('akey.setShortcuts(${jsonEncode(names)})');
 }
 
 class BlocklyEditor extends StatefulWidget {

@@ -134,6 +134,19 @@ final blockTemplates = <BlockTemplate>[
     ],
   ),
   BlockTemplate(
+    title: '長押しで席をはなれる',
+    description: '長押しすると、音を鳴らして Mac の画面をロックする',
+    build: () => [
+      _chain([
+        _b('akey_when_gesture', f: {'GESTURE': 'long_press'}),
+        _b('akey_sound', f: {'SOUND': 'Submarine'}),
+        _b('akey_led_off'),
+        _b('akey_display_clear'),
+        _b('akey_lock'),
+      ]),
+    ],
+  ),
+  BlockTemplate(
     title: '1 時間ごとに休憩を知らせる',
     description: '9〜18 時の間、1 時間ごとに LED をゆっくり光らせる',
     build: () => [

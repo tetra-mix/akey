@@ -24,7 +24,13 @@ enum ActionType {
   led('led', 'LED を光らせる'),
   display('display', '画面に表示'),
   displayIcon('displayIcon', '画面にアイコン'),
-  timer('timer', 'タイマー');
+  timer('timer', 'タイマー'),
+  shortcut('shortcut', 'ショートカットを実行'),
+  notify('notify', '通知を出す'),
+  say('say', '読み上げる'),
+  sound('sound', 'サウンドを鳴らす'),
+  clipboard('clipboard', 'クリップボードにコピー'),
+  lockScreen('lockScreen', '画面をロック');
 
   const ActionType(this.id, this.label);
   final String id;
@@ -98,6 +104,12 @@ class ActionConfig {
             final s = ledStateOf(value);
             return s.isOff ? 'LED を消す' : 'LED を${s.mode.label}（${s.colorHex}）';
           }(),
+        ActionType.shortcut => 'ショートカット「$value」を実行',
+        ActionType.notify => '通知「${NotifySpec.parse(value).body}」',
+        ActionType.say => '「$value」と話す',
+        ActionType.sound => 'サウンド $value',
+        ActionType.clipboard => 'クリップボードにコピー',
+        ActionType.lockScreen => '画面をロック',
       };
 }
 
@@ -152,6 +164,21 @@ class VolumeOp {
 }
 
 /// httpRequest ブロックの値
+/// notify アクションの値（JSON で title と body を持つ）
+class NotifySpec {
+  const NotifySpec({this.title = '', this.body = ''});
+
+  final String title;
+  final String body;
+
+  static NotifySpec parse(String value) {
+    final j = _jsonMap(value);
+    return NotifySpec(title: j['title'] as String? ?? '', body: j['body'] as String? ?? '');
+  }
+
+  String get value => jsonEncode({'title': title, 'body': body});
+}
+
 class HttpRequestSpec {
   const HttpRequestSpec({this.method = 'POST', this.url = 'https://', this.body = ''});
 

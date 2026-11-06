@@ -6,7 +6,7 @@
 // Flutter との通信:
 //   JS → Dart: AKeyBridge.postMessage(JSON)   {type: 'ready' | 'change' | 'run' | 'error', ...}
 //   Dart → JS: akey.load(state) / akey.append(template) / akey.setRunning(ids) / akey.setWarning(id, text)
-//              akey.clearWarnings() / akey.setDark(bool) / akey.setApps(names)
+//              akey.clearWarnings() / akey.setDark(bool) / akey.setApps(names) / akey.setShortcuts(names)
 //   Dart から呼ぶ関数はどれも undefined を返す（WKWebView は戻り値を Dart に渡せないと失敗扱いにするため）
 
 'use strict';
@@ -19,6 +19,7 @@ const AKEY_COLORS = {
   app: '#4C97FF',
   input: '#9966FF',
   device: '#CF63CF',
+  mac: '#0FBD8C',
   control: '#FFAB19',
   sensing: '#5CB1D6',
   operator: '#59C059',
@@ -185,6 +186,25 @@ function defineAkeyBlocks() {
       [dd('METHOD', [['POST', 'POST'], ['GET', 'GET'], ['PUT', 'PUT'], ['DELETE', 'DELETE']]), val('URL'), val('BODY')],
       'HTTP リクエストを送ります（Webhook など）。本文が { で始まれば JSON として送ります。10 秒で打ち切ります。'),
 
+    // --- Mac ---
+    stmt('akey_shortcut', 'mac_blocks', 'ショートカット %1 を実行', [val('SHORTCUT')],
+      'ショートカット.app のショートカットを実行します。名前を入力すると候補が出ます。終わるまで待ちます。'),
+    stmt('akey_notify', 'mac_blocks', '通知 %1 %2', [val('TITLE'), val('BODY')],
+      'Mac の通知センターに通知を出します（左がタイトル、右が本文）。初回は通知の許可を求められます。'),
+    stmt('akey_say', 'mac_blocks', '%1 と話す', [val('TEXT')],
+      'Mac の声で読み上げます。読み終わるまで待ちます。'),
+    stmt('akey_sound', 'mac_blocks', 'サウンド %1 を鳴らす', [dd('SOUND', [
+      ['Glass（ガラス）', 'Glass'], ['Ping（ピン）', 'Ping'], ['Pop（ポン）', 'Pop'], ['Tink（チン）', 'Tink'],
+      ['Hero（ファンファーレ）', 'Hero'], ['Funk（ファンク）', 'Funk'], ['Purr（ごろごろ）', 'Purr'],
+      ['Blow（ふっ）', 'Blow'], ['Bottle（ボトル）', 'Bottle'], ['Frog（カエル）', 'Frog'],
+      ['Morse（モールス）', 'Morse'], ['Sosumi（ソスミ）', 'Sosumi'], ['Submarine（潜水艦）', 'Submarine'],
+      ['Basso（バッソ）', 'Basso'],
+    ])], 'Mac のシステムサウンドを鳴らします。'),
+    stmt('akey_clipboard_set', 'mac_blocks', '%1 をクリップボードにコピー', [val('TEXT')],
+      'クリップボードに文字を入れます（⌘V で貼り付けられる状態にします）。'),
+    stmt('akey_lock', 'mac_blocks', '画面をロックする', [],
+      'Mac の画面をロックします。離席するときに。'),
+
     // --- キーボード・マウス ---
     stmt('akey_keys', 'input_blocks', 'キー %1 を押す', [val('KEYS')],
       'キーの組み合わせを押します。欄をクリックしてから実際にキーを押すと記録できます（例: cmd+shift+a）。\n初回は「アクセシビリティ」の許可が必要です。'),
@@ -216,6 +236,8 @@ function defineAkeyBlocks() {
     // --- 値の欄（影のブロック） ---
     reporter('akey_app_name', 'app_blocks', '%1',
       [{ type: 'field_suggest', name: 'NAME', text: 'Calculator', list: 'apps' }], 'String', 'アプリ名'),
+    reporter('akey_shortcut_name', 'mac_blocks', '%1',
+      [{ type: 'field_suggest', name: 'NAME', text: '', list: 'shortcuts' }], 'String', 'ショートカット名'),
     reporter('akey_key_combo', 'input_blocks', '%1',
       [{ type: 'field_key_combo', name: 'KEYS', text: 'cmd+c' }], 'String', 'キーの組み合わせ'),
     // Scratch のように、文字の欄は引用符の無い白い丸にする
@@ -249,6 +271,9 @@ function defineAkeyBlocks() {
       [dd('UNIT', [['時', 'hour'], ['分', 'minute'], ['秒', 'second'], ['曜日', 'weekday'], ['日', 'day'], ['月', 'month']])],
       null, '今の時刻・日付。曜日は「月」〜「日」の文字です。'),
     reporter('akey_message_value', 'sensing_blocks', '受け取った値', [], null, 'メッセージと一緒に送られた値'),
+    reporter('akey_clipboard', 'sensing_blocks', 'クリップボード', [], 'String', '今クリップボードに入っている文字'),
+    reporter('akey_battery', 'sensing_blocks', 'バッテリー残量', [], 'Number', 'Mac のバッテリー残量（0〜100）'),
+    reporter('akey_volume_level', 'sensing_blocks', '音量', [], 'Number', 'Mac の出力音量（0〜100）'),
 
     // --- 演算（Blockly 標準に無いもの） ---
     reporter('akey_join', 'operator_blocks', '%1 と %2', [val('A'), val('B')], 'String',
@@ -296,6 +321,7 @@ function makeTheme(dark) {
     app_blocks: style(AKEY_COLORS.app),
     input_blocks: style(AKEY_COLORS.input),
     device_blocks: style(AKEY_COLORS.device),
+    mac_blocks: style(AKEY_COLORS.mac),
     control_blocks: style(AKEY_COLORS.control),
     loop_blocks: style(AKEY_COLORS.control),
     sensing_blocks: style(AKEY_COLORS.sensing),
@@ -350,6 +376,7 @@ const text = (t) => ({ shadow: { type: 'akey_text', fields: { TEXT: t } } });
 const num = (n) => ({ shadow: { type: 'math_number', fields: { NUM: n } } });
 const colour = (hex) => ({ shadow: { type: 'akey_colour', fields: { COLOUR: hex } } });
 const appName = (n) => ({ shadow: { type: 'akey_app_name', fields: { NAME: n } } });
+const shortcutName = (n) => ({ shadow: { type: 'akey_shortcut_name', fields: { NAME: n } } });
 const keyCombo = (k) => ({ shadow: { type: 'akey_key_combo', fields: { KEYS: k } } });
 const block = (type, inputs, extra) => Object.assign({ kind: 'block', type }, inputs ? { inputs } : {}, extra || {});
 const label = (t) => ({ kind: 'label', text: t });
@@ -377,6 +404,16 @@ const AKEY_TOOLBOX = {
         block('akey_volume'),
         block('akey_volume_set', { LEVEL: num(50) }),
         block('akey_http', { URL: text('https://'), BODY: text('') }),
+      ],
+    },
+    {
+      kind: 'category', name: 'Mac', categorystyle: 'mac_category', contents: [
+        block('akey_shortcut', { SHORTCUT: shortcutName('') }),
+        block('akey_notify', { TITLE: text('AKey'), BODY: text('できました') }),
+        block('akey_say', { TEXT: text('できました') }),
+        block('akey_sound'),
+        block('akey_clipboard_set', { TEXT: text('') }),
+        block('akey_lock'),
       ],
     },
     {
@@ -418,6 +455,9 @@ const AKEY_TOOLBOX = {
         block('akey_front_app'),
         block('akey_now'),
         block('akey_message_value'),
+        block('akey_clipboard'),
+        block('akey_battery'),
+        block('akey_volume_level'),
       ],
     },
     {
@@ -596,6 +636,9 @@ window.akey = {
   },
   setApps(names) {
     setList('apps', names || []);
+  },
+  setShortcuts(names) {
+    setList('shortcuts', names || []);
   },
   // 実行中のブロックを Scratch のように黄色く縁取る（ids に無いものは消す）
   setRunning(ids) {

@@ -57,6 +57,19 @@ class ActionEngine {
           await platform.setVolume(VolumeOp.parse(action.value));
         case ActionType.httpRequest:
           await sendHttp(HttpRequestSpec.parse(action.value));
+        case ActionType.shortcut:
+          await platform.runShortcut(action.value);
+        case ActionType.notify:
+          final n = NotifySpec.parse(action.value);
+          await platform.notify(n.title, n.body);
+        case ActionType.say:
+          await platform.say(action.value);
+        case ActionType.sound:
+          await platform.playSound(action.value);
+        case ActionType.clipboard:
+          await platform.setClipboard(action.value);
+        case ActionType.lockScreen:
+          await platform.lockScreen();
         case ActionType.toggle:
           return; // 区切りなので、それ自体は何もしない
       }

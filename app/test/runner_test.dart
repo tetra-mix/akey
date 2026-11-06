@@ -29,6 +29,15 @@ class FakeHost implements RunnerHost {
 
   @override
   Future<String> frontApp() async => 'zoom.us';
+
+  @override
+  Future<String> clipboard() async => 'クリップの中身';
+
+  @override
+  Future<num> batteryLevel() async => 81;
+
+  @override
+  Future<num> volumeLevel() async => 25;
 }
 
 // --- ブロックの JSON を組み立てる小さな関数 ---
@@ -213,6 +222,44 @@ void main() {
     runner.runStart();
     await settle();
     expect(host.done, ['led:solid:#ff3b30', 'led:blink:#ffffff:clear']);
+  });
+
+  test('Mac blocks: shortcut / notify / say / sound / clipboard / lock', () async {
+    prog = program([
+      chain([
+        b('akey_when_start'),
+        b('akey_shortcut', i: {'SHORTCUT': {'shadow': {'type': 'akey_shortcut_name', 'id': 'sc', 'fields': {'NAME': '就寝'}}}}),
+        b('akey_notify', i: {'TITLE': txt('AKey'), 'BODY': txt('できました')}),
+        b('akey_say', i: {'TEXT': txt('やったね')}),
+        b('akey_sound', f: {'SOUND': 'Hero'}),
+        b('akey_clipboard_set', i: {'TEXT': blk(b('akey_clipboard'))}),
+        b('akey_lock'),
+      ]),
+    ]);
+    runner.runStart();
+    await settle();
+    expect(host.done, [
+      'shortcut:就寝',
+      'notify:${jsonEncode({'title': 'AKey', 'body': 'できました'})}',
+      'say:やったね',
+      'sound:Hero',
+      'clipboard:クリップの中身',
+      'lockScreen:',
+    ]);
+  });
+
+  test('Mac sensing reporters: battery and volume', () async {
+    prog = program([
+      chain([
+        b('akey_when_start'),
+        b('akey_display_text', i: {
+          'TEXT': blk(b('akey_join', i: {'A': blk(b('akey_battery')), 'B': blk(b('akey_volume_level'))})),
+        }),
+      ]),
+    ]);
+    runner.runStart();
+    await settle();
+    expect(host.done, ['display:8125']);
   });
 
   test('variables can be set from outside and are listed', () async {

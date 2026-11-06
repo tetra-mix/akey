@@ -38,8 +38,36 @@ abstract class PlatformAdapter {
   /// 許可を設定する画面を開く
   Future<void> openInputSettings();
 
+  /// ショートカット.app のショートカットを実行する
+  Future<void> runShortcut(String name);
+
+  /// 通知センターに通知を出す
+  Future<void> notify(String title, String body);
+
+  /// 文字を読み上げる（読み終わるまで待つ）
+  Future<void> say(String text);
+
+  /// システムサウンドを鳴らす（鳴り終わるまで待つ）
+  Future<void> playSound(String name);
+
+  /// クリップボードに入れる・読む
+  Future<void> setClipboard(String text);
+  Future<String> clipboard();
+
+  /// 画面をロックする
+  Future<void> lockScreen();
+
+  /// バッテリー残量（0〜100。バッテリーが無い Mac は 100）
+  Future<num> batteryLevel();
+
+  /// 出力音量（0〜100）
+  Future<num> volumeLevel();
+
   /// アプリ選択の候補
   Future<List<String>> listApplications();
+
+  /// ショートカット選択の候補
+  Future<List<String>> listShortcuts();
 
   /// 一番手前にあるアプリの名前（わからなければ空文字）
   Future<String> frontmostApp();
@@ -115,6 +143,7 @@ class MacOSPlatformAdapter implements PlatformAdapter {
   }
 
   static const _input = MethodChannel('akey/input');
+  static const _system = MethodChannel('akey/system');
 
   @override
   Future<void> pressKeys(String combo) => _invoke('key', KeyCombo.parse(combo).toChannelArgs());
@@ -152,6 +181,104 @@ class MacOSPlatformAdapter implements PlatformAdapter {
             'アクセシビリティ で AKey をオンにしてください（オンにしたらアプリを起動し直す）');
       }
       throw ActionFailure(e.message ?? e.code);
+    }
+  }
+
+  /// システムサウンドの名前（/System/Library/Sounds）
+  static const systemSounds = [
+    'Glass', 'Ping', 'Pop', 'Tink', 'Hero', 'Funk', 'Purr', 'Blow',
+    'Bottle', 'Frog', 'Morse', 'Sosumi', 'Submarine', 'Basso',
+  ];
+
+  @override
+  Future<void> runShortcut(String name) async {
+    final n = name.trim();
+    if (n.isEmpty) throw ActionFailure('ショートカットが指定されていません');
+    final r = await Process.run('/usr/bin/shortcuts', ['run', n]);
+    if (r.exitCode != 0) {
+      final err = (r.stderr as String).trim();
+      throw ActionFailure(err.contains('not found') || err.contains('見つかり')
+          ? 'ショートカット「$n」が見つかりません'
+          : (err.isEmpty ? 'ショートカット「$n」を実行できませんでした' : err));
+    }
+  }
+
+  @override
+  Future<void> notify(String title, String body) async {
+    if (title.trim().isEmpty && body.trim().isEmpty) throw ActionFailure('通知の内容が空です');
+    try {
+      // 通知センター（アプリ名で出る）。許可を求めるダイアログが出たままなら 3 秒で見切る
+      await _system
+          .invokeMethod('notify', {'title': title, 'body': body})
+          .timeout(const Duration(seconds: 3));
+      return;
+    } catch (_) {
+      // 許可が得られない環境では AppleScript で出す（送り主の表示は「スクリプトエディタ」になる）
+    }
+    await _run('/usr/bin/osascript', [
+      '-e', 'on run argv',
+      '-e', 'display notification (item 2 of argv) with title (item 1 of argv)',
+      '-e', 'end run',
+      title, body,
+    ]);
+  }
+
+  @override
+  Future<void> say(String text) async {
+    if (text.trim().isEmpty) throw ActionFailure('話す内容が空です');
+    await _run('/usr/bin/say', ['--', text]);
+  }
+
+  @override
+  Future<void> playSound(String name) async {
+    if (!systemSounds.contains(name)) throw ActionFailure('サウンド「$name」はありません');
+    await _run('/usr/bin/afplay', ['/System/Library/Sounds/$name.aiff']);
+  }
+
+  @override
+  Future<void> setClipboard(String text) async {
+    final p = await Process.start('/usr/bin/pbcopy', const []);
+    p.stdin.write(text);
+    await p.stdin.close();
+    if (await p.exitCode != 0) throw ActionFailure('クリップボードに入れられませんでした');
+  }
+
+  @override
+  Future<String> clipboard() async {
+    final r = await Process.run('/usr/bin/pbpaste', const []);
+    return r.exitCode == 0 ? r.stdout as String : '';
+  }
+
+  @override
+  Future<void> lockScreen() async {
+    try {
+      await _system.invokeMethod('lockScreen');
+    } on PlatformException catch (e) {
+      throw ActionFailure(e.message ?? '画面をロックできませんでした');
+    }
+  }
+
+  @override
+  Future<num> batteryLevel() async {
+    final r = await Process.run('/usr/bin/pmset', ['-g', 'batt']);
+    final m = RegExp(r'(\d+)%').firstMatch(r.stdout as String? ?? '');
+    return m == null ? 100 : int.parse(m.group(1)!);
+  }
+
+  @override
+  Future<num> volumeLevel() async {
+    final r = await Process.run('/usr/bin/osascript', ['-e', 'output volume of (get volume settings)']);
+    return num.tryParse((r.stdout as String).trim()) ?? 0;
+  }
+
+  @override
+  Future<List<String>> listShortcuts() async {
+    try {
+      final r = await Process.run('/usr/bin/shortcuts', ['list']);
+      if (r.exitCode != 0) return const [];
+      return (r.stdout as String).split('\n').map((l) => l.trim()).where((l) => l.isNotEmpty).toList();
+    } catch (_) {
+      return const [];
     }
   }
 
@@ -244,5 +371,37 @@ class UnsupportedPlatformAdapter implements PlatformAdapter {
   Future<List<String>> listApplications() async => const [];
 
   @override
+  Future<List<String>> listShortcuts() async => const [];
+
+  @override
   Future<String> frontmostApp() async => '';
+
+  Never _unsupported() => throw ActionFailure('${Platform.operatingSystem} では使えません');
+
+  @override
+  Future<void> runShortcut(String name) async => _unsupported();
+
+  @override
+  Future<void> notify(String title, String body) async => _unsupported();
+
+  @override
+  Future<void> say(String text) async => _unsupported();
+
+  @override
+  Future<void> playSound(String name) async => _unsupported();
+
+  @override
+  Future<void> setClipboard(String text) async => _unsupported();
+
+  @override
+  Future<String> clipboard() async => '';
+
+  @override
+  Future<void> lockScreen() async => _unsupported();
+
+  @override
+  Future<num> batteryLevel() async => 100;
+
+  @override
+  Future<num> volumeLevel() async => 0;
 }

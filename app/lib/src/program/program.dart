@@ -159,6 +159,13 @@ Map<String, dynamic>? _blockForAction(_Ids ids, ActionConfig a) {
   switch (a.type) {
     case ActionType.none:
     case ActionType.toggle:
+    // 以下は古い設定（v1/v2）には存在しない
+    case ActionType.shortcut:
+    case ActionType.notify:
+    case ActionType.say:
+    case ActionType.sound:
+    case ActionType.clipboard:
+    case ActionType.lockScreen:
       return null;
     case ActionType.launchApp:
       return _block(ids, 'akey_open_app', inputs: {'APP': _appName(v)});

@@ -191,4 +191,13 @@ class _RunnerHost implements RunnerHost {
 
   @override
   Future<String> frontApp() => c.platform.frontmostApp();
+
+  @override
+  Future<String> clipboard() => c.platform.clipboard();
+
+  @override
+  Future<num> batteryLevel() => c.platform.batteryLevel();
+
+  @override
+  Future<num> volumeLevel() => c.platform.volumeLevel();
 }

@@ -2,6 +2,7 @@ import ApplicationServices
 import Cocoa
 import FlutterMacOS
 import ServiceManagement
+import UserNotifications
 
 class MainFlutterWindow: NSWindow {
   private var inputChannel: FlutterMethodChannel?
@@ -64,6 +65,18 @@ enum SystemHandler {
       } catch {
         result(FlutterError(code: "login_item", message: error.localizedDescription, details: nil))
       }
+    case "notify":
+      notify(title: args["title"] as? String ?? "", body: args["body"] as? String ?? "", result: result)
+    case "lockScreen":
+      // ロック画面にする（login.framework の SACLockScreenImmediate。公開 API には同等のものが無い）
+      guard let handle = dlopen("/System/Library/PrivateFrameworks/login.framework/login", RTLD_NOW),
+        let sym = dlsym(handle, "SACLockScreenImmediate")
+      else {
+        return result(FlutterError(code: "unsupported", message: "この macOS では画面をロックできません", details: nil))
+      }
+      typealias LockFn = @convention(c) () -> Int32
+      _ = unsafeBitCast(sym, to: LockFn.self)()
+      result(nil)
     case "openApp":
       // インストールされていなければ false
       guard let id = args["bundleId"] as? String,
@@ -75,6 +88,45 @@ enum SystemHandler {
     default:
       result(FlutterMethodNotImplemented)
     }
+  }
+
+  /// AKey のウインドウが手前でも通知を表示する
+  private static let presenter = NotificationPresenter()
+
+  /// 通知センターに通知を出す（初回は macOS が許可を求める）
+  private static func notify(title: String, body: String, result: @escaping FlutterResult) {
+    let center = UNUserNotificationCenter.current()
+    center.delegate = presenter
+    center.requestAuthorization(options: [.alert, .sound]) { granted, error in
+      guard granted else {
+        return DispatchQueue.main.async {
+          result(FlutterError(code: "denied", message: error?.localizedDescription, details: nil))
+        }
+      }
+      let content = UNMutableNotificationContent()
+      content.title = title.isEmpty ? "AKey" : title
+      content.body = body
+      content.sound = .default
+      let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
+      center.add(request) { error in
+        DispatchQueue.main.async {
+          if let error {
+            result(FlutterError(code: "notify", message: error.localizedDescription, details: nil))
+          } else {
+            result(nil)
+          }
+        }
+      }
+    }
+  }
+}
+
+final class NotificationPresenter: NSObject, UNUserNotificationCenterDelegate {
+  func userNotificationCenter(
+    _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+    withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+  ) {
+    completionHandler([.banner, .sound])
   }
 }
 
