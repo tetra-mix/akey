@@ -24,8 +24,8 @@ else
   echo "署名: アドホック（入れ直すとアクセシビリティの許可をやり直す必要があります）"
 fi
 
-# 動いていれば終了してから入れ替える
-osascript -e 'tell application id "dev.akey.akeyCompanion" to quit' >/dev/null 2>&1 || true
+# 動いていれば終了してから入れ替える（AppleScript だと Automation の許可ダイアログが出るので SIGTERM で）
+pkill -x AKey >/dev/null 2>&1 || true
 sleep 1
 rm -rf /Applications/AKey.app
 ditto "$APP" /Applications/AKey.app

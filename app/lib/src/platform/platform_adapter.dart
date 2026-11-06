@@ -135,15 +135,21 @@ class MacOSPlatformAdapter implements PlatformAdapter {
   @override
   Future<void> openInputSettings() => _input.invokeMethod('openSettings');
 
+  /// 許可ダイアログは起動ごとに 1 回だけ出す（ブロックが動くたびに出さない）
+  bool _promptedOnce = false;
+
   Future<void> _invoke(String method, Map<String, Object> args) async {
     try {
       await _input.invokeMethod(method, args);
     } on PlatformException catch (e) {
       if (e.code == 'not_trusted') {
-        // 一覧にアプリを載せるため、許可ダイアログも出しておく
-        await inputAllowed(prompt: true);
+        if (!_promptedOnce) {
+          _promptedOnce = true;
+          // 一覧にアプリを載せるため、許可ダイアログも出しておく
+          await inputAllowed(prompt: true);
+        }
         throw ActionFailure('キー入力・クリックには許可が必要です。システム設定 → プライバシーとセキュリティ → '
-            'アクセシビリティ で akey_companion をオンにしてください');
+            'アクセシビリティ で AKey をオンにしてください（オンにしたらアプリを起動し直す）');
       }
       throw ActionFailure(e.message ?? e.code);
     }

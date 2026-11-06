@@ -25,11 +25,16 @@ if [ ! -f build/AppIcon.icns ] || [ make_icon.swift -nt build/AppIcon.icns ]; th
 fi
 cp build/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 
-codesign --force --sign - "$APP" >/dev/null 2>&1
+# 開発用の証明書があればそれで署名する。アドホック署名はビルドのたびに別アプリ扱いになり、
+# macOS の許可（オートメーションなど）が毎回やり直しになる
+ID=$(security find-identity -v -p codesigning | awk '/Apple Development/ { print $2; exit }')
+codesign --force --sign "${ID:--}" --identifier dev.akey.blaster "$APP" >/dev/null 2>&1
 echo "作成: $APP"
 
 if [ "${1:-}" = "--install" ]; then
-  osascript -e 'tell application id "dev.akey.blaster" to quit' >/dev/null 2>&1 || true
+  # AppleScript だと Automation の許可ダイアログが出るので SIGTERM で終了させる（アプリ側で後片付けする）
+  pkill -x AKEYBlaster >/dev/null 2>&1 || true
+  sleep 1
   rm -rf "/Applications/AKEY BLASTER.app"
   cp -R "$APP" /Applications/
   echo "インストール: /Applications/AKEY BLASTER.app"
