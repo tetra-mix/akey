@@ -9,3 +9,5 @@ app/macos/Flutter/ephemeral/
 app/macos/Pods/
 # Arduino
 firmware/**/build/
+__pycache__/
+*.pyc
