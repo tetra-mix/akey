@@ -1,6 +1,18 @@
 # AKEY BLASTER — AKey で遊ぶ連打シューティング
 
 キー 1 つで遊ぶシューティングゲーム。AKey を連打するほど強くなる。
+AKey アプリが起動していなくても、スペースキー・クリック・タップで遊べる。アプリを後から起動すれば自動でつながる。
+
+### Mac アプリで遊ぶ
+
+```sh
+examples/blaster/macos/build.sh --install    # /Applications/AKEY BLASTER.app を作る
+```
+
+Launchpad や Finder から「AKEY BLASTER」を開くか、AKey アプリの「開発者」画面の「AKEY BLASTER で遊ぶ」から開く。
+必要なのは Xcode のコマンドラインツール（`swiftc`）だけ。⌃⌘F でフルスクリーン、⌘R で最初から。
+
+### ブラウザで遊ぶ
 
 ```sh
 python3 examples/blaster/blaster.py          # ブラウザでゲームが開く（http://127.0.0.1:47400/）
@@ -8,7 +20,6 @@ python3 examples/blaster/blaster.py --no-open --port 47500
 ```
 
 必要なのは Python 3 と、モダンなブラウザだけ（追加のライブラリは不要）。
-AKey アプリが起動していなくても、スペースキー・クリック・タップで遊べる。アプリを後から起動すれば自動でつながる。
 
 ## 遊び方
 
@@ -42,6 +53,7 @@ AKey アプリが起動していなくても、スペースキー・クリック
 
 ゲームの画面を開いている間は、AKey アプリのブロック（「AKey がクリックされたとき」など）は動かない。
 画面を閉じるか `blaster.py` を終了すると、LED と画面は元に戻り、ブロックも動くようになる。
+Mac アプリ版は、ウインドウが画面に見えている間だけキーを使う。しまう（⌘M）・隠す（⌘H）・ほかのウインドウで覆うと、ブロックが動くようになる。
 
 ## 仕組み（API の使用例として）
 
@@ -58,3 +70,6 @@ AKey ─BLE→ AKey アプリ ─WebSocket→ blaster.py ─Server-Sent Events�
   `blaster.py` も 127.0.0.1 でだけ待ち受け、演出の要求はゲームのページからのもの（Origin が同じ）だけ受ける。
 
 `game.js` の `AKey` オブジェクトが、ゲームから見た AKey の窓口になっている。ほかのゲームを作るときの参考にどうぞ。
+
+Mac アプリ版（`macos/main.swift`）は、`blaster.py` と同じ中継を Swift で行う。ゲームは同じ `index.html` と `game.js` を WKWebView で表示し、
+`window.webkit.messageHandlers.akey` で演出を受け取り、`AKey.receive()` でキーの押下を渡す。

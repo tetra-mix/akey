@@ -155,24 +155,35 @@ const Sound = {
 };
 
 // ---------------------------------------------------------------------------
-// AKey とのやりとり（blaster.py 経由）
+// AKey とのやりとり（blaster.py 経由、または Mac アプリ版の中継）
 // ---------------------------------------------------------------------------
 const AKey = {
   status: { app: false, device: null, connection: 'disconnected' },
   bridge: false,
   lastLedKey: '',
+  // Mac アプリ版（macos/）では、アプリが WKWebView の messageHandlers で中継する
+  native: window.webkit?.messageHandlers?.akey ?? null,
 
   connect() {
+    if (this.native) {
+      this.bridge = true;
+      return;
+    }
     if (!window.EventSource || location.protocol === 'file:') return;
     const es = new EventSource('/events');
     es.addEventListener('open', () => { this.bridge = true; });
     es.addEventListener('error', () => { this.bridge = false; });
-    es.addEventListener('status', (e) => { this.status = JSON.parse(e.data); });
-    es.addEventListener('button', (e) => {
-      const d = JSON.parse(e.data);
+    es.addEventListener('status', (e) => this.receive('status', JSON.parse(e.data)));
+    es.addEventListener('button', (e) => this.receive('button', JSON.parse(e.data)));
+  },
+
+  /** 中継からの知らせ（Mac アプリ版はアプリがこれを直接呼ぶ） */
+  receive(kind, d) {
+    if (kind === 'status') this.status = d;
+    else if (kind === 'button') {
       if (d.event === 'press') Input.press('akey');
       else if (d.event === 'release') Input.release('akey');
-    });
+    }
   },
 
   get deviceName() {
@@ -181,6 +192,10 @@ const AKey = {
 
   post(path, body) {
     if (!this.bridge) return;
+    if (this.native) {
+      this.native.postMessage({ type: path.slice(1), body });
+      return;
+    }
     fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       .catch(() => {});
   },
@@ -1532,3 +1547,4 @@ if (auto > 0) {
   requestAnimationFrame(frame);
 }
 window.Game = Game;
+window.AKey = AKey;

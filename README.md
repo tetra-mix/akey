@@ -96,14 +96,25 @@ flutter run -d macos
 
 テスト: `flutter test`
 
+#### /Applications に入れる
+
+```sh
+app/scripts/install_macos.sh    # Release でビルドして /Applications/AKey.app に入れ、起動する
+```
+
+- 「デバイス」画面の「Mac にログインしたら AKey を起動する」をオンにすると、いつでもブロックと API が使える。
+- キー入力・クリックのブロックを使うには、システム設定 › プライバシーとセキュリティ › アクセシビリティで AKey を許可する。
+- 開発用の証明書（Apple Development）があれば、それで署名し直す（入れ直しても許可が外れない）。
+- `flutter build macos --release` は、いまの Xcode の `lipo` と Flutter の組み合わせでユニバーサルビルドに失敗するため、このスクリプトはこの Mac のアーキテクチャだけでビルドする。
+
 ### 画面
 
 | 画面 | 内容 |
 |---|---|
-| デバイス | 検索・接続・切断、接続状態の表示、デバイス設定（ダブルクリック判定時間・長押し時間・LED の明るさ）、仮想デバイス |
+| デバイス | 検索・接続・切断、接続状態の表示、デバイス設定（ダブルクリック判定時間・長押し時間・LED の明るさ）、仮想デバイス、ログイン時の起動 |
 | ブロック | Scratch のようにブロックを組み合わせて動きを作る（下の「ブロック」を参照）。右側のステージで LED・画面のプレビュー、ボタン操作の試し押し、変数、ログを見られる |
 | LED | 色・点灯/点滅/呼吸・周期・回数の手動設定、「次の押下で消灯」 |
-| 開発者 | API の URL・トークン（表示/コピー/再生成）、試せる curl コマンド、イベントログ |
+| 開発者 | API の URL・トークン（表示/コピー/再生成）、AKEY BLASTER を開く、試せる curl コマンド、イベントログ |
 
 一度接続したデバイスは記憶し、次回起動時や切断時に自動で再接続する。
 
@@ -173,7 +184,8 @@ API の詳細は [docs/api.md](docs/api.md)、Claude Code との連携は [examp
 AKey を連打して遊ぶゲーム。ローカル API の使い方の例も兼ねている（[examples/blaster](examples/blaster/README.md)）。
 
 ```sh
-python3 examples/blaster/blaster.py      # ブラウザでゲームが開く
+examples/blaster/macos/build.sh --install   # Mac アプリにして /Applications に入れる（Launchpad から遊べる）
+python3 examples/blaster/blaster.py         # または、ブラウザで遊ぶ（Python 標準ライブラリのみ）
 ```
 
 

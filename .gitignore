@@ -11,3 +11,4 @@ app/macos/Pods/
 firmware/**/build/
 __pycache__/
 *.pyc
+examples/blaster/macos/build/

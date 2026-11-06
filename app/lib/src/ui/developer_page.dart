@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../app_controller.dart';
 import '../core/events.dart';
+import '../platform/system_integration.dart';
 import 'home_shell.dart';
 
 class DeveloperPage extends StatefulWidget {
@@ -16,6 +17,14 @@ class DeveloperPage extends StatefulWidget {
 
 class _DeveloperPageState extends State<DeveloperPage> {
   bool _showToken = false;
+
+  Future<void> _openGame() async {
+    if (await SystemIntegration.openApp('dev.akey.blaster')) return;
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      content: Text('AKEY BLASTER が見つかりません。examples/blaster/macos/build.sh --install でインストールできます'),
+    ));
+  }
 
   void _copy(String text, String what) {
     Clipboard.setData(ClipboardData(text: text));
@@ -98,6 +107,23 @@ class _DeveloperPageState extends State<DeveloperPage> {
                       ),
                       TextButton(onPressed: _confirmRegenerate, child: const Text('再生成')),
                     ],
+                  ),
+                ],
+              ),
+            ),
+            SectionCard(
+              title: 'API で遊ぶ',
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: Text('AKEY BLASTER は、この API で AKey とつながる連打シューティングです。'
+                        'ゲームの画面が見えている間はキーがゲーム専用になり、ブロックは動きません。'),
+                  ),
+                  const SizedBox(width: 12),
+                  FilledButton.tonalIcon(
+                    onPressed: _openGame,
+                    icon: const Icon(Icons.sports_esports_outlined),
+                    label: const Text('AKEY BLASTER で遊ぶ'),
                   ),
                 ],
               ),

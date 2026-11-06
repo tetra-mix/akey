@@ -1,9 +1,11 @@
 import ApplicationServices
 import Cocoa
 import FlutterMacOS
+import ServiceManagement
 
 class MainFlutterWindow: NSWindow {
   private var inputChannel: FlutterMethodChannel?
+  private var systemChannel: FlutterMethodChannel?
 
   override func awakeFromNib() {
     let flutterViewController = FlutterViewController()
@@ -28,7 +30,51 @@ class MainFlutterWindow: NSWindow {
     channel.setMethodCallHandler(InputHandler.handle)
     inputChannel = channel
 
+    // ログイン時の起動・ほかのアプリを開く
+    let system = FlutterMethodChannel(
+      name: "akey/system", binaryMessenger: flutterViewController.engine.binaryMessenger)
+    system.setMethodCallHandler(SystemHandler.handle)
+    systemChannel = system
+
     super.awakeFromNib()
+  }
+}
+
+/// ログイン時の起動（macOS 13 以降）と、ほかのアプリを開く
+enum SystemHandler {
+  static func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    let args = call.arguments as? [String: Any] ?? [:]
+    switch call.method {
+    case "loginItem":
+      // 使えない macOS では nil
+      if #available(macOS 13.0, *) {
+        result(SMAppService.mainApp.status == .enabled)
+      } else {
+        result(nil)
+      }
+    case "setLoginItem":
+      guard #available(macOS 13.0, *) else { return result(nil) }
+      do {
+        if args["on"] as? Bool ?? false {
+          try SMAppService.mainApp.register()
+        } else {
+          try SMAppService.mainApp.unregister()
+        }
+        result(SMAppService.mainApp.status == .enabled)
+      } catch {
+        result(FlutterError(code: "login_item", message: error.localizedDescription, details: nil))
+      }
+    case "openApp":
+      // インストールされていなければ false
+      guard let id = args["bundleId"] as? String,
+        let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)
+      else { return result(false) }
+      NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration()) { _, error in
+        DispatchQueue.main.async { result(error == nil) }
+      }
+    default:
+      result(FlutterMethodNotImplemented)
+    }
   }
 }
 

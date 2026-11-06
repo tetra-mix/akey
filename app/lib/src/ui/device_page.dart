@@ -3,6 +3,7 @@ import 'package:universal_ble/universal_ble.dart';
 
 import '../app_controller.dart';
 import '../core/events.dart';
+import '../platform/system_integration.dart';
 import '../protocol/akey_protocol.dart';
 import '../transport/virtual_transport.dart';
 import 'home_shell.dart';
@@ -56,9 +57,61 @@ class DevicePage extends StatelessWidget {
                   ],
                 ),
               ),
+            const _LoginItemCard(),
           ],
         );
       },
+    );
+  }
+}
+
+/// ログイン時に AKey アプリを起動する（ブロックと API をいつでも使えるように）
+class _LoginItemCard extends StatefulWidget {
+  const _LoginItemCard();
+
+  @override
+  State<_LoginItemCard> createState() => _LoginItemCardState();
+}
+
+class _LoginItemCardState extends State<_LoginItemCard> {
+  bool? _on;
+  bool _loaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    SystemIntegration.loginItem().then((v) {
+      if (!mounted) return;
+      setState(() {
+        _on = v;
+        _loaded = true;
+      });
+    });
+  }
+
+  Future<void> _set(bool on) async {
+    try {
+      final v = await SystemIntegration.setLoginItem(on);
+      if (mounted) setState(() => _on = v);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('ログイン項目を変更できませんでした: $e')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // この Mac では設定できない（macOS 12 など）ときは出さない
+    if (_loaded && _on == null) return const SizedBox.shrink();
+    return SectionCard(
+      title: 'このアプリ',
+      child: SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: const Text('Mac にログインしたら AKey を起動する'),
+        subtitle: const Text('ウインドウを閉じても AKey は動き続けます。完全に止めるときは ⌘Q で終了します。'),
+        value: _on ?? false,
+        onChanged: _loaded ? _set : null,
+      ),
     );
   }
 }
