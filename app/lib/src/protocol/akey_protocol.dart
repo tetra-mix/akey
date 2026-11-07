@@ -23,7 +23,7 @@ const int kProtocolVersion = 1;
 enum ButtonEventType {
   press(0x01, 'press', '押下'),
   release(0x02, 'release', '解放'),
-  click(0x10, 'click', '単押し'),
+  click(0x10, 'click', 'クリック'),
   doubleClick(0x11, 'double_click', 'ダブルクリック'),
   longPress(0x12, 'long_press', '長押し');
 
@@ -33,7 +33,7 @@ enum ButtonEventType {
   final String wireName;
   final String label;
 
-  /// 単押し・ダブルクリック・長押し（アクションを割り当てられるもの）
+  /// クリック・ダブルクリック・長押し（アクションを割り当てられるもの）
   bool get isGesture => code >= 0x10;
 
   static const gestures = [click, doubleClick, longPress];

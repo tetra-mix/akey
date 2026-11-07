@@ -349,7 +349,7 @@ class _DeviceConfigCardState extends State<_DeviceConfigCard> {
         children: [
           _slider(
             'ダブルクリック判定',
-            _config.doubleClickMs == 0 ? '無効（単押しが即時）' : '${_config.doubleClickMs} ms',
+            _config.doubleClickMs == 0 ? '無効（クリックが即時）' : '${_config.doubleClickMs} ms',
             _config.doubleClickMs.toDouble(), 0, 600, 12,
             (v) => setState(() => _config = _config.copyWith(doubleClickMs: v.round())),
           ),
