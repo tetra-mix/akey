@@ -1,0 +1,6 @@
+(version 1)
+# SK6812MINI-E の穴（本体 3.2 x 2.8 mm + 片側 0.1 mm）とパッドの間は 0.25 mm。
+# データシートの推奨パターンはパッドが本体の縁から始まるので、この部品だけ縁との間隔を 0.2 mm まで許す
+(rule "SK6812MINI-E pads to its cutout"
+  (constraint edge_clearance (min 0.2mm))
+  (condition "A.memberOfFootprint('D1')"))
