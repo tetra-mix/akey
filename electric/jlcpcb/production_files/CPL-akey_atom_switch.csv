@@ -1,0 +1,8 @@
+Designator,Val,Package,Mid X,Mid Y,Rotation,Layer
+C1,100n,C_Disc_D3.0mm_W1.6mm_P2.50mm,99.4,-109.4,180.0,top
+D1,SK6812MINI-E,SK6812MINI-E_ReverseMount_HandSolder,100.0,-105.08,180.0,bottom
+D2,1N4148,D_DO-35_SOD27_P2.54mm_Vertical_AnodeUp,104.57,-109.4,0.0,top
+J1,"M5Atom 5P (3V3,G22,G19,G23,G33)",PinHeader_1x05_P2.54mm_Vertical,92.38,-102.54,0.0,bottom
+J2,"M5Atom 4P (GPIO,GPIO,5V,GND)",PinHeader_1x04_P2.54mm_Vertical,107.62,-103.81,0.0,bottom
+R1,330,R_Axial_DIN0204_L3.6mm_D1.6mm_P2.54mm_Vertical,94.67,-109.4,0.0,top
+SW1,Cherry MX,SW_Cherry_MX_1.00u_PCB,100.0,-97.91,0.0,top
