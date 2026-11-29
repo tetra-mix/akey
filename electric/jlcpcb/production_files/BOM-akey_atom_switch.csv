@@ -1,0 +1,8 @@
+Comment,Designator,Footprint,LCSC,Quantity
+100n,C1,C_Disc_D3.0mm_W1.6mm_P2.50mm,,1
+1N4148,D2,D_DO-35_SOD27_P2.54mm_Vertical_AnodeUp,,1
+330,R1,R_Axial_DIN0204_L3.6mm_D1.6mm_P2.54mm_Vertical,,1
+Cherry MX,SW1,SW_Cherry_MX_1.00u_PCB,,1
+SK6812MINI-E,D1,SK6812MINI-E_ReverseMount_HandSolder,,1
+"M5Atom 4P (GPIO,GPIO,5V,GND)",J2,PinHeader_1x04_P2.54mm_Vertical,,1
+"M5Atom 5P (3V3,G22,G19,G23,G33)",J1,PinHeader_1x05_P2.54mm_Vertical,,1

@@ -9,3 +9,27 @@ app/macos/Flutter/ephemeral/
 app/macos/Pods/
 # Arduino
 firmware/**/build/
+# Python
+__pycache__/
+*.pyc
+
+# KiCad / JLCPCB プラグインのローカルキャッシュ
+electric/jlcpcb/project.db
+
+# Secrets / local env
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.key
+*.mobileprovision
+
+# Editors / OS
+.idea/
+.vscode/
+*.swp
+
+# Local scratch
+_to_delete/
+examples/blaster/macos/build/
