@@ -15,10 +15,6 @@ import cadquery as cq
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
-# --- M5Atom 本体（M5Stack 公式 M5_Hardware の Atom-Lite / AtomS3 / Atom-Matrix STL から計測）
-ATOM_W = 24.0          # 外形 24 x 24
-ATOM_R = 3.0           # 縦の角の R
-
 # --- 基板（electric/akey_atom_switch.kicad_pcb）
 PCB_W = 22.0
 PCB_R = 2.0
@@ -27,12 +23,15 @@ PCB_T = 1.6
 # --- Cherry MX（プレートマウント）
 PLATE_T = 1.5          # 板厚 1.5 ±0.1
 PLATE_TOP = 5.0        # プレート上面 〜 PCB 上面
-SW_CUTOUT = 14.0       # 14.0 ±0.05。FDM で穴が縮んで入らないときは 14.1 にする
+SW_CUTOUT = 14.1       # 規格は 14.0 ±0.05。FDM で穴が縮む分を見て 14.1（これより広げると爪がかかりにくい）
+SW_LEAD_IN = 0.3       # 穴の上の縁の面取り（1 層目のつぶれでも引っかからないように。スイッチのつばで隠れる）
 
 # --- ケース
-FIT = 0.2              # 基板外周とケース内壁の隙間（片側）
+FIT = 0.4              # 基板外周とケース内壁の隙間（片側）
+WALL = 0.8             # 側壁の厚さ（ノズル 0.4 mm で 2 周）。外形は 22 + 2 x (0.4 + 0.8) = 24.4 mm
 EDGE_FILLET = 0.8      # 上面の外周の丸め
-BOTTOM_CHAMFER = 0.3   # 下端の外周の面取り
+BOTTOM_CHAMFER = 0.2   # 下端の外周の面取り
+BOTTOM_LEAD_IN = 0.3   # 下端の内周の面取り（基板を入れるときの誘い込み）
 # Atom 背面とケース下端の位置関係:
 #   ピンヘッダーの樹脂（2.5 mm）が Atom 背面に乗ると、基板裏面は Atom 背面から 2.5 mm。
 #   Atom 背面のヘッダー穴は樹脂より広く（約 2.75 x 11 / 13 mm）、穴の縁の殻は 1.0 mm 厚なので、
@@ -43,15 +42,11 @@ ATOM_SINK_MAX = 1.0
 BOTTOM_CLEAR = 0.2
 WALL_BOTTOM = -(HEADER_SPACER - ATOM_SINK_MAX - BOTTOM_CLEAR)   # = -1.3
 
-# --- 上面側の背の高い部品の逃げ（KiCad の 3D モデルの外形 + 片側 0.4 mm）
-#   (X0, X1, Y0, Y1, 通し穴か)
-PART_MARGIN = 0.4
-PARTS = {
-    "R1": (-7.40, -3.81, -10.20, -8.60, True),    # DIN0204 立て実装（モデル高さ PCB 上面 + 6.6）
-    "C1": (-2.10, 0.90, -10.20, -8.60, False),    # ディスク 3.0 mm（同 + 3.1）
-    "D2": (2.29, 6.09, -10.41, -8.39, True),      # DO-35 立て実装（同 + 5.75）
-}
-POCKET_SKIN = 0.6      # 通し穴にしない逃げで残す上面の厚さ
+# --- 上面側の部品（R1・C1・D2）の逃げ。1 本の通し穴にまとめる (X0, X1, Y0, Y1)
+#   3 部品とも中心は Y = -9.4。KiCad のモデルより太い実物（1/4W 抵抗 Φ2.3 前後、
+#   厚さ 2.5 mm 前後の積層セラミック）でも通る幅にする。
+#   スイッチの穴との間に残る帯（約 0.95 mm）は爪がかかる所なので、内側へはこれ以上広げない。
+PART_SLOT = (-8.2, 7.0, -11.0, -8.0)
 
 
 def rrect(w, h, r):
@@ -65,9 +60,11 @@ def build():
 
     inner_w = PCB_W + 2 * FIT
     inner_r = PCB_R + FIT
+    outer_w = inner_w + 2 * WALL
+    outer_r = inner_r + WALL
 
     body = (cq.Workplane("XY").workplane(offset=WALL_BOTTOM)
-            .placeSketch(rrect(ATOM_W, ATOM_W, ATOM_R)).extrude(height))
+            .placeSketch(rrect(outer_w, outer_w, outer_r)).extrude(height))
     body = body.faces(">Z").edges().fillet(EDGE_FILLET)
     body = body.faces("<Z").edges().chamfer(BOTTOM_CHAMFER)
 
@@ -75,21 +72,28 @@ def build():
     cavity = (cq.Workplane("XY").workplane(offset=WALL_BOTTOM - 1)
               .placeSketch(rrect(inner_w, inner_w, inner_r)).extrude(z_plate_bot - WALL_BOTTOM + 1))
     body = body.cut(cavity)
+    lead = (cq.Workplane("XY").workplane(offset=WALL_BOTTOM)
+            .placeSketch(rrect(inner_w + 2 * BOTTOM_LEAD_IN, inner_w + 2 * BOTTOM_LEAD_IN, inner_r + BOTTOM_LEAD_IN),
+                         rrect(inner_w, inner_w, inner_r).moved(cq.Location(cq.Vector(0, 0, BOTTOM_LEAD_IN)))).loft())
+    body = body.cut(lead)
 
     # スイッチの穴（角は仕様の R0.3 以下）
     sw = (cq.Workplane("XY").workplane(offset=z_plate_bot - 1)
           .placeSketch(rrect(SW_CUTOUT, SW_CUTOUT, 0.3)).extrude(PLATE_T + 2))
     body = body.cut(sw)
 
+    lead = (cq.Workplane("XY").workplane(offset=z_top - SW_LEAD_IN)
+            .placeSketch(cq.Sketch().rect(SW_CUTOUT, SW_CUTOUT),
+                         cq.Sketch().rect(SW_CUTOUT + 2 * SW_LEAD_IN, SW_CUTOUT + 2 * SW_LEAD_IN)
+                         .moved(cq.Location(cq.Vector(0, 0, SW_LEAD_IN)))).loft())
+    body = body.cut(lead)
+
     # 部品の逃げ
-    for name, (x0, x1, y0, y1, through) in PARTS.items():
-        x0 -= PART_MARGIN; x1 += PART_MARGIN; y0 -= PART_MARGIN; y1 += PART_MARGIN
-        y0 = max(y0, -inner_w / 2 + 0.01)
-        top = z_top + 1 if through else z_top - POCKET_SKIN
-        cut = (cq.Workplane("XY").workplane(offset=z_plate_bot - 0.01)
-               .center((x0 + x1) / 2, (y0 + y1) / 2)
-               .placeSketch(rrect(x1 - x0, y1 - y0, 0.5)).extrude(top - z_plate_bot + 0.01))
-        body = body.cut(cut)
+    x0, x1, y0, y1 = PART_SLOT
+    slot = (cq.Workplane("XY").workplane(offset=z_plate_bot - 1)
+            .center((x0 + x1) / 2, (y0 + y1) / 2)
+            .placeSketch(rrect(x1 - x0, y1 - y0, 0.5)).extrude(PLATE_T + 2))
+    body = body.cut(slot)
     return body
 
 
