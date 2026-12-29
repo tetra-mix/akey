@@ -20,11 +20,11 @@ PCB_W = 22.0
 PCB_R = 2.0
 PCB_T = 1.6
 
-# --- Cherry MX（プレートマウント）
-PLATE_T = 1.5          # 板厚 1.5 ±0.1
-PLATE_TOP = 5.0        # プレート上面 〜 PCB 上面
-SW_CUTOUT = 14.3       # 規格は 14.0 ±0.05。FDM の縮みと入れやすさを見て広めにしている（爪のかかりは浅くなる）
-SW_LEAD_IN = 0.2       # 穴の上の縁の面取り（1 層目のつぶれでも引っかからないように。スイッチのつばで隠れる）
+# --- Cherry MX（はんだ付け済みのスイッチに上からかぶせる）
+PLATE_T = 1.5          # 上面の板厚
+PLATE_TOP = 5.0        # ケース上面 〜 PCB 上面（= スイッチのつばの下面の高さ）
+SW_FLANGE = 15.6       # スイッチのつばの外形（KiSwitch の 3D モデルで 15.60 角）
+SW_GAP = 0.3           # つばと開口の隙間（片側）
 
 # --- ケース
 FIT = 0.4              # 基板外周とケース内壁の隙間（片側）
@@ -42,11 +42,15 @@ ATOM_SINK_MAX = 1.0
 BOTTOM_CLEAR = 0.2
 WALL_BOTTOM = -(HEADER_SPACER - ATOM_SINK_MAX - BOTTOM_CLEAR)   # = -1.3
 
-# --- 上面側の部品（R1・C1・D2）の逃げ。1 本の通し穴にまとめる (X0, X1, Y0, Y1)
-#   3 部品とも中心は Y = -9.4。KiCad のモデルより太い実物（1/4W 抵抗 Φ2.3 前後、
-#   厚さ 2.5 mm 前後の積層セラミック）でも通る幅にする。
-#   スイッチの穴との間に残る帯（約 0.85 mm）は爪がかかる所なので、内側へはこれ以上広げない。
-PART_SLOT = (-8.2, 7.0, -11.0, -8.0)
+# --- 上面の開口。スイッチのつばと、-Y 側に並ぶ R1・C1・D2 をまとめて 1 つの穴で通す
+OPEN_HALF = SW_FLANGE / 2 + SW_GAP   # = 8.1（-X, +X, +Y 側）
+OPEN_YMIN = -11.0                    # 部品側（部品の中心は Y = -9.4）
+
+# --- 基板への固定。四隅の柱が基板の上面に当たり、左右の壁の爪が基板の裏にかかる
+POST_XY = 9.2          # 柱の内側の角（|X|, |Y| がこれより外。部品・はんだは 9.0 より内側）
+POST_GAP = 0.05        # 柱の下面と基板上面の隙間
+CLIP_CATCH = 0.4       # 爪が基板の縁より内側に入る量（片側）
+CLIP_L = 6.0           # 爪の長さ
 
 
 def rrect(w, h, r):
@@ -77,23 +81,35 @@ def build():
                          rrect(inner_w, inner_w, inner_r).moved(cq.Location(cq.Vector(0, 0, BOTTOM_LEAD_IN)))).loft())
     body = body.cut(lead)
 
-    # スイッチの穴（角は仕様の R0.3 以下）
-    sw = (cq.Workplane("XY").workplane(offset=z_plate_bot - 1)
-          .placeSketch(rrect(SW_CUTOUT, SW_CUTOUT, 0.3)).extrude(PLATE_T + 2))
-    body = body.cut(sw)
+    # 上面の開口
+    y0, y1 = OPEN_YMIN, OPEN_HALF
+    opening = (cq.Workplane("XY").workplane(offset=z_plate_bot - 1)
+               .center(0, (y0 + y1) / 2)
+               .placeSketch(rrect(2 * OPEN_HALF, y1 - y0, 0.5)).extrude(PLATE_T + 2))
+    body = body.cut(opening)
 
-    lead = (cq.Workplane("XY").workplane(offset=z_top - SW_LEAD_IN)
-            .placeSketch(cq.Sketch().rect(SW_CUTOUT, SW_CUTOUT),
-                         cq.Sketch().rect(SW_CUTOUT + 2 * SW_LEAD_IN, SW_CUTOUT + 2 * SW_LEAD_IN)
-                         .moved(cq.Location(cq.Vector(0, 0, SW_LEAD_IN)))).loft())
-    body = body.cut(lead)
+    # 四隅の柱（基板の上面で止まる）
+    post_bot = PCB_T + POST_GAP
+    outline = (cq.Workplane("XY").workplane(offset=post_bot)
+               .placeSketch(rrect(inner_w + 0.2, inner_w + 0.2, inner_r + 0.1)).extrude(z_plate_bot - post_bot + 0.1))
+    size = inner_w / 2 + 1 - POST_XY
+    c = POST_XY + size / 2
+    posts = (cq.Workplane("XY").workplane(offset=post_bot)
+             .pushPoints([(c, c), (-c, c), (c, -c), (-c, -c)])
+             .rect(size, size).extrude(z_plate_bot - post_bot + 0.1)).intersect(outline)
+    body = body.union(posts)
 
-    # 部品の逃げ
-    x0, x1, y0, y1 = PART_SLOT
-    slot = (cq.Workplane("XY").workplane(offset=z_plate_bot - 1)
-            .center((x0 + x1) / 2, (y0 + y1) / 2)
-            .placeSketch(rrect(x1 - x0, y1 - y0, 0.5)).extrude(PLATE_T + 2))
-    body = body.cut(slot)
+    # 左右の爪。上下とも斜面なので、押せばかぶさり、強く引けば外れる（上面を下にした印刷でもサポート不要）
+    wall = inner_w / 2
+    tip = PCB_W / 2 - CLIP_CATCH
+    d = wall - tip
+    z_tip = -0.55
+    for sx in (1, -1):
+        clip = (cq.Workplane("XZ", origin=(0, CLIP_L / 2, 0))
+                .polyline([(sx * (wall + 0.1), z_tip + d), (sx * wall, z_tip + d), (sx * tip, z_tip),
+                           (sx * (wall - 0.05), WALL_BOTTOM + 0.05), (sx * (wall + 0.1), WALL_BOTTOM + 0.31)])
+                .close().extrude(CLIP_L))
+        body = body.union(clip)
     return body
 
 
