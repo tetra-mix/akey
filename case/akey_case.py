@@ -33,14 +33,12 @@ EDGE_FILLET = 0.8      # 上面の外周の丸め
 BOTTOM_CHAMFER = 0.2   # 下端の外周の面取り
 BOTTOM_LEAD_IN = 0.3   # 下端の内周の面取り（基板を入れるときの誘い込み）
 # Atom 背面とケース下端の位置関係:
-#   ピンヘッダーの樹脂（2.5 mm）が Atom 背面に乗ると、基板裏面は Atom 背面から 2.5 mm。
-#   Atom 背面のヘッダー穴は樹脂より広く（約 2.75 x 11 / 13 mm）、穴の縁の殻は 1.0 mm 厚なので、
-#   樹脂が穴に沈むと最小 1.5 mm まで近づく。どちらでもヘッダーが奥まで刺さるよう、
-#   ケース下端は「最小 1.5 mm − 余裕 0.2 mm」= 基板裏面から 1.3 mm 下までにする。
-HEADER_SPACER = 2.5
-ATOM_SINK_MAX = 1.0
+#   実物（ヘッダーを挿した状態）の写真から、基板裏面 〜 Atom 背面は約 3.2 mm（Atom の幅 24 mm を基準に計測。誤差 ±0.2 程度）。
+#   ヘッダーの樹脂 2.5 mm より広いのは、ピンが根元まで挿さっていないため。
+#   ケース下端はそこから 0.2 mm 手前まで。ピンがさらに入る場合も、ケースが Atom に当たって 3.0 mm で止まる。
+ATOM_GAP = 3.2
 BOTTOM_CLEAR = 0.2
-WALL_BOTTOM = -(HEADER_SPACER - ATOM_SINK_MAX - BOTTOM_CLEAR)   # = -1.3
+WALL_BOTTOM = -(ATOM_GAP - BOTTOM_CLEAR)   # = -3.0
 
 # --- 上面の開口。スイッチのつばと、-Y 側に並ぶ R1・C1・D2 をまとめて 1 つの穴で通す
 OPEN_HALF = SW_FLANGE / 2 + SW_GAP   # = 8.1（-X, +X, +Y 側）

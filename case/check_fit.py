@@ -6,7 +6,7 @@
     python case/check_fit.py /tmp/board.step Atom-Lite.stl
 
 基板の STEP（KiCad の座標、基板中心 = (100, 100)）とケースの座標を合わせ、
-Atom は基板裏面から 2.5 mm（ヘッダー樹脂が背面に乗る）と 1.5 mm（穴に沈みきる）の 2 通りで置いて、
+Atom は基板裏面から 3.2 mm（実物の写真から測った間隔）と 3.0 mm（ケースの下端が Atom に当たる位置）の 2 通りで置いて、
 重なりの体積と最小の隙間を表示する。
 """
 import os
@@ -40,7 +40,7 @@ def main(board_step, atom_stl):
     print("[M5Atom]  (公式 STL。Atom 背面を -gap に置く)")
     atom = trimesh.load(atom_stl)
     parts = [p for p in atom.split(only_watertight=False) if abs(p.bounds[0][0] + 12) < 0.1]
-    for gap in (2.5, 1.5):
+    for gap in (3.2, 3.0):
         T = np.eye(4); T[0, 0] = -1; T[2, 2] = -1; T[2, 3] = -30 - gap   # Atom 背面 (z=-30) を Z=-gap へ
         inter = 0.0
         for p in parts:
